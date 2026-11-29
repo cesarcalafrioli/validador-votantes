@@ -1,0 +1,156 @@
+import csv
+import io
+import json
+import zipfile
+
+from flask import Response, flash, redirect, render_template, request, url_for
+
+from ..categorias import CATEGORIAS, SEM_CATEGORIA, detectar_categoria
+from ..parser import ler_arquivo
+from ..validators import validar_lista
+from . import bp
+
+TIPOS = ("validos", "todos", "erros")
+
+
+@bp.get("/")
+def index():
+    return render_template("index.html")
+
+
+def _resumo_categorias(votantes, lidos):
+    resumo = []
+    for slug, rotulo in CATEGORIAS.items():
+        arquivos = [f"{nome} ({qtd})" for nome, cat, qtd in lidos if cat == slug]
+        if not arquivos:
+            continue
+        da_categoria = [v for v in votantes if v.categoria == slug]
+        erros = sum(1 for v in da_categoria if not v.valido)
+        resumo.append(
+            {
+                "slug": slug,
+                "rotulo": rotulo,
+                "arquivos": arquivos,
+                "total": len(da_categoria),
+                "erros": erros,
+                "validos": len(da_categoria) - erros,
+            }
+        )
+    return resumo
+
+
+@bp.post("/validar")
+def validar():
+    arquivos = [a for a in request.files.getlist("arquivos") if a and a.filename]
+    if not arquivos:
+        flash("Selecione ao menos um arquivo CSV ou XLSX para validar.")
+        return redirect(url_for("main.index"))
+
+    linhas, lidos = [], []
+    for arquivo in arquivos:
+        categoria = detectar_categoria(arquivo.filename)
+        try:
+            do_arquivo = ler_arquivo(arquivo.filename, arquivo.read())
+        except ValueError as erro:
+            flash(f"{arquivo.filename}: {erro}.")
+            continue
+        for l in do_arquivo:
+            l["arquivo"] = arquivo.filename
+            l["categoria"] = categoria
+        linhas.extend(do_arquivo)
+        lidos.append((arquivo.filename, categoria, len(do_arquivo)))
+
+    if not linhas:
+        flash("Nenhuma linha de votante encontrada nos arquivos enviados.")
+        return redirect(url_for("main.index"))
+
+    votantes = validar_lista(linhas)
+    invalidos = [v for v in votantes if not v.valido]
+    categorias = _resumo_categorias(votantes, lidos)
+    return render_template(
+        "resultado.html",
+        total=len(votantes),
+        invalidos=invalidos,
+        qtd_validos=len(votantes) - len(invalidos),
+        categorias=categorias,
+        rotulos=CATEGORIAS,
+        sem_categoria=[n for n, c, _ in lidos if c == SEM_CATEGORIA],
+        # Reenviado nos botões de download; nada fica salvo no servidor.
+        dados=json.dumps(linhas),
+    )
+
+
+def _csv_bytes(linhas, cabecalho=None) -> bytes:
+    """Sem `cabecalho`, gera o CSV puro para upload no Helios (sem BOM)."""
+    saida = io.StringIO()
+    escritor = csv.writer(saida)
+    if cabecalho:
+        escritor.writerow(cabecalho)
+    escritor.writerows(linhas)
+    texto = saida.getvalue()
+    if cabecalho:
+        # Relatório para pessoas: utf-8-sig faz o Excel abrir os acentos corretamente.
+        return texto.encode("utf-8-sig")
+    # Upload no Helios: sem cabeçalho e sem BOM, que se juntaria ao primeiro CPF.
+    return texto.encode("utf-8")
+
+
+def _anexo(conteudo: bytes, mimetype: str, nome: str) -> Response:
+    return Response(
+        conteudo,
+        mimetype=mimetype,
+        headers={"Content-Disposition": f"attachment; filename={nome}"},
+    )
+
+
+@bp.post("/baixar/<tipo>")
+def baixar(tipo):
+    categoria = request.form.get("categoria", "todas")
+    if tipo not in TIPOS or (categoria != "todas" and categoria not in CATEGORIAS):
+        return redirect(url_for("main.index"))
+
+    try:
+        linhas = json.loads(request.form.get("dados", "[]"))
+        votantes = validar_lista(linhas)  # revalida no servidor
+    except (ValueError, KeyError, TypeError):
+        flash("Não foi possível processar os dados. Envie os arquivos novamente.")
+        return redirect(url_for("main.index"))
+
+    if categoria != "todas":
+        votantes = [v for v in votantes if v.categoria == categoria]
+    sufixo = "" if categoria == "todas" else f"_{categoria}"
+
+    if tipo == "erros":
+        conteudo = _csv_bytes(
+            [
+                [CATEGORIAS[v.categoria], v.arquivo, v.linha, v.cpf, v.email, v.nome,
+                 "; ".join(v.problemas)]
+                for v in votantes
+                if not v.valido
+            ],
+            ["categoria", "arquivo", "linha", "cpf", "email", "nome", "problemas"],
+        )
+        return _anexo(conteudo, "text/csv", f"votantes_com_erros{sufixo}.csv")
+
+    prefixo = "votantes_validos" if tipo == "validos" else "votantes_completo"
+    incluir = (lambda v: v.valido) if tipo == "validos" else (lambda v: True)
+    # Listas para o Helios: sem cabeçalho (cpf, email, nome), só os votantes.
+    def linhas_de(grupo):
+        return [[v.cpf, v.email, v.nome] for v in grupo if incluir(v)]
+
+    if categoria != "todas":
+        conteudo = _csv_bytes(linhas_de(votantes))
+        return _anexo(conteudo, "text/csv", f"{prefixo}{sufixo}.csv")
+
+    # Todas as categorias: um CSV por categoria dentro de um .zip
+    memoria = io.BytesIO()
+    with zipfile.ZipFile(memoria, "w", zipfile.ZIP_DEFLATED) as pacote:
+        for slug in CATEGORIAS:
+            linhas_cat = linhas_de([v for v in votantes if v.categoria == slug])
+            if linhas_cat:
+                pacote.writestr(f"{prefixo}_{slug}.csv", _csv_bytes(linhas_cat))
+        vazio = not pacote.namelist()
+    if vazio:
+        flash("Nenhum votante para baixar nessa opção.")
+        return redirect(url_for("main.index"))
+    return _anexo(memoria.getvalue(), "application/zip", f"{prefixo}_por_categoria.zip")

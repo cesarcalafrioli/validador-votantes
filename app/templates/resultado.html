@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block titulo %}Resultado · Validador de votantes{% endblock %}
+{% block conteudo %}
+<h1>Resultado da validação</h1>
+
+<div class="resumo">
+  <div>{{ total }} votantes</div>
+  <div class="ok">{{ qtd_validos }} válidos</div>
+  <div class="erro">{{ invalidos|length }} com problemas</div>
+</div>
+
+{% if sem_categoria %}
+<div class="atencao" role="alert">
+  Não identifiquei a categoria de: {{ sem_categoria|join(', ') }}.
+  Inclua <em>discentes</em>, <em>docentes</em> ou <em>taes</em> no nome do arquivo para separá-los.
+</div>
+{% endif %}
+
+<p><a class="botao" href="{{ url_for('main.index') }}">Validar outros arquivos</a></p>
+<br>
+
+<form method="post">
+  <input type="hidden" name="dados" value="{{ dados }}">
+
+  {% if categorias|length > 1 %}
+  <section class="categoria">
+    <h2>Todas as categorias</h2>
+    <div class="botoes">
+      {% if qtd_validos %}
+      <button class="sec" type="submit" name="categoria" value="todas" formaction="{{ url_for('main.baixar', tipo='validos') }}">Baixar válidos por categoria (.zip)</button>
+      {% endif %}
+      <button class="sec" type="submit" name="categoria" value="todas" formaction="{{ url_for('main.baixar', tipo='todos') }}">Baixar listas completas por categoria (.zip)</button>
+      {% if invalidos %}
+      <button class="sec" type="submit" name="categoria" value="todas" formaction="{{ url_for('main.baixar', tipo='erros') }}">Baixar todos os votantes com erros</button>
+      {% endif %}
+    </div>
+  </section>
+  {% endif %}
+
+  {% for c in categorias %}
+  <section class="categoria">
+    <h2>{{ c.rotulo }}</h2>
+    <p>{{ c.total }} votantes, {{ c.validos }} válidos, {{ c.erros }} com problemas</p>
+    <p class="arquivos">Arquivos: {{ c.arquivos|join(', ') }}</p>
+    <div class="botoes">
+      {% if c.validos %}
+      <button class="sec" type="submit" name="categoria" value="{{ c.slug }}" formaction="{{ url_for('main.baixar', tipo='validos') }}">Baixar válidos</button>
+      {% endif %}
+      {% if c.total %}
+      <button class="sec" type="submit" name="categoria" value="{{ c.slug }}" formaction="{{ url_for('main.baixar', tipo='todos') }}">{% if c.erros %}Baixar lista completa (com erros){% else %}Baixar lista completa{% endif %}</button>
+      {% endif %}
+      {% if c.erros %}
+      <button class="sec" type="submit" name="categoria" value="{{ c.slug }}" formaction="{{ url_for('main.baixar', tipo='erros') }}">Baixar apenas votantes com erros</button>
+      {% endif %}
+    </div>
+  </section>
+  {% endfor %}
+</form>
+
+{% if invalidos %}
+<div class="tabela">
+  <table>
+    <thead>
+      <tr><th>Categoria</th><th>Arquivo</th><th>Linha</th><th>CPF</th><th>Email</th><th>Nome</th><th>Problemas</th></tr>
+    </thead>
+    <tbody>
+      {% for v in invalidos %}
+      <tr>
+        <td>{{ rotulos[v.categoria] }}</td>
+        <td>{{ v.arquivo }}</td>
+        <td>{{ v.linha }}</td>
+        {% if v.cpf %}<td>{{ v.cpf }}</td>{% else %}<td class="vazio">vazio</td>{% endif %}
+        {% if v.email %}<td>{{ v.email }}</td>{% else %}<td class="vazio">vazio</td>{% endif %}
+        <td>{{ v.nome }}</td>
+        <td>{{ v.problemas|join("; ") }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<p class="sucesso">Nenhum problema encontrado. As listas estão prontas para o Helios.</p>
+{% endif %}
+{% endblock %}

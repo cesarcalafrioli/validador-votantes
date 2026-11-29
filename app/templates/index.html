@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block conteudo %}
+<h1>Validador de lista de votantes</h1>
+<p class="lead">Envie os arquivos de votantes (CSV ou XLSX) antes de importá-los no Helios Voting. Pode enviar vários de uma vez.</p>
+
+<p>A validação aponta:</p>
+<ul class="regras">
+  <li>CPF ausente</li>
+  <li>CPF com menos de 11 caracteres (pontos e traço não contam)</li>
+  <li>Email ausente</li>
+  <li>Email que não é da UFPE (@ufpe.br ou subdomínios)</li>
+</ul>
+
+<form class="upload" action="{{ url_for('main.validar') }}" method="post" enctype="multipart/form-data">
+  <input id="arquivos" type="file" name="arquivos" accept=".csv,.xlsx,text/csv" aria-label="Arquivos de votantes" multiple required>
+  <button type="submit">Validar listas</button>
+</form>
+
+<p class="lead" style="margin-top:1rem">
+  A categoria vem do nome do arquivo: <strong>discentes</strong> (disc, alunos, estudantes),
+  <strong>docentes</strong> (docente, professores, doc) ou <strong>TAEs</strong> (tae, técnicos).
+  Arquivos da mesma categoria são juntados. Colunas na ordem CPF, email, nome, com ou sem cabeçalho;
+  em XLSX, só a primeira planilha é lida.
+</p>
+{% endblock %}
