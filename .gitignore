@@ -1,5 +1,15 @@
+# Ambiente Python
 venv/
+.venv/
 __pycache__/
 *.pyc
 .pytest_cache/
 .env
+
+# Listas reais de votantes contêm dados pessoais (CPF): nunca versionar.
+*.csv
+*.xlsx
+*.zip
+# Exceção: apenas os arquivos de exemplo (dados fictícios)
+!exemplos/*.csv
+!exemplos/*.xlsx
