@@ -1,101 +1,37 @@
-# Validador de Eleitores - UFPE
-
-**Script para higienização, validação e auditoria de listas de votantes (Discentes, Docentes e TAEs) da Universidade Federal de Pernambuco (UFPE).**
-
-O objetivo principal desta ferramenta é garantir a integridade dos dados antes da realização de processos de votação, identificando inconsistências comuns que possam comprometer o pleito.
-
----
-
-## 🚀 Funcionalidades Atuais
-
-O script realiza as seguintes verificações automáticas nas listas fornecidas:
-* **Validação de CPF:** Identifica CPFs com menos de 11 dígitos e formatações incorretas.
-* **Detecção de Duplicados:** Alerta sobre eleitores registrados mais de uma vez.
-* **Auditoria de E-mail:** Identifica votantes sem endereço de e-mail cadastrado ou com e-mails inválidos.
-* **Status "OK":** Classifica e separa os votantes com dados 100% íntegros.
-
----
-
-## 🛠️ Como Funciona (Pré-requisitos e Uso)
-
-### Pré-requisitos
-* Python 3.x
-* *(Adicione aqui as bibliotecas necessárias, ex: pandas, openpyxl)*
-
-### Instalação
-```bash
-# Clonar o repositório
-git clone https://github.com
-
-# Entrar no diretório
-cd seu-repositorio
-
-# Instalar dependências (se houver)
-pip install -r requirements.txt
-```
-
-### Como Executar
-```bash
-python validador.py --input seu_arquivo.csv
-```
-
----
-
-## 📊 Estrutura de Entrada Esperada
-O script espera receber arquivos no formato `?.csv` ou `?.xlsx` contendo as seguintes colunas obrigatórias:
-* `Nome`
-* `CPF`
-* `E-mail`
-* `Categoria` (Discente, Docente ou TAE)
-
----
-
-## 🔮 Próximos Passos & Futuras Implementações
-*(Espaço reservado para a evolução do projeto)*
-- [ ] Implementar validação do dígito verificador real do CPF (algoritmo de validação).
-- [ ] Criar interface gráfica (GUI) ou painel web para facilitar o uso por não-programadores.
-- [ ] Gerar relatórios automáticos de saída em formato PDF ou Excel formatado.
-- [ ] Integração direta com sistemas de votação específicos (ex: Helios Voting).
-
----
-
-## 🤝 Como Contribuir
-
-1. Faça um **Fork** do projeto.
-2. Crie uma nova **Branch** para sua modificação (`git checkout -b feature/NovaValidacao`).
-3. Faça o **Commit** de suas alterações (`git commit -m 'Adiciona validação X'`).
-4. Envie para o repositório remoto (`git push origin feature/NovaValidacao`).
-5. Abra um **Pull Request**.
-
----
-
-## 📄 Licença
-Este projeto está sob a licença MIT - consulte o arquivo [LICENSE](LICENSE) para detalhes.
-
-SEGUNDA OPÇÃO
-
-
 # Validador de lista de votantes (Helios Voting)
 
-Valida arquivos **CSV ou XLSX** com **CPF, email (UFPE) e nome** antes de importar no Helios.
-Aceita vários arquivos de uma vez; a categoria (discentes, docentes, TAEs) vem do nome do arquivo.
+Aplicação web em Flask que valida listas de votantes da UFPE (**discentes, docentes e TAEs**) antes do upload no [Helios Voting](https://heliosvoting.org/). Cada linha tem **CPF, email e nome**.
 
-Verifica: CPF ausente, CPF com menos de 11 caracteres, email ausente e email que não é da UFPE.
+> **Dados pessoais:** as listas reais têm CPF. O aplicativo não grava nada em disco nem em banco de dados, e o `.gitignore` bloqueia `*.csv`, `*.xlsx` e `*.zip` fora de `exemplos/`. Não versione listas reais.
 
-## Categorias pelo nome do arquivo
-- **Discentes:** `disc`, `discentes`, `alunos`, `estudantes`
-- **Docentes:** `docente(s)`, `professor(es)`, `doc`
-- **TAEs:** `tae(s)`, `técnicos`
-- Qualquer outro nome cai em "Sem categoria". Arquivos da mesma categoria são juntados.
+## O que valida
+- CPF ausente.
+- CPF com menos de 11 caracteres (pontos e traço não contam; vale também para o zero à esquerda perdido pelo Excel).
+- Email ausente.
+- Email que não é da UFPE (`@ufpe.br` e subdomínios; domínios enganosos como `ufpe.br.exemplo.com` são rejeitados).
 
-## Downloads
-As listas de votantes (válidos e completa) saem **sem cabeçalho**, prontas para upload no Helios (colunas: cpf, email, nome). O CSV de erros mantém o cabeçalho.
+## Como usar
+1. Envie um ou vários arquivos **CSV ou XLSX** de uma vez.
+2. A categoria vem do **nome do arquivo**:
+   - **Discentes:** `disc`, `discentes`, `alunos`, `estudantes`
+   - **Docentes:** `docente(s)`, `professor(es)`, `doc`
+   - **TAEs:** `tae(s)`, `técnicos`
+   - Outros nomes caem em "Sem categoria" (com aviso). Arquivos da mesma categoria são juntados.
+3. Colunas na ordem **CPF, email, nome**, com ou sem cabeçalho. CSV com vírgula ou ponto e vírgula; em XLSX só a primeira planilha é lida.
 
-Por categoria: votantes válidos, lista completa (com erros) e apenas votantes com erros.
-Para todas as categorias: `.zip` com um CSV por categoria (válidos ou completa) e um CSV único com todos os erros.
+### Downloads
+| Botão | Conteúdo | Cabeçalho |
+|---|---|---|
+| Baixar válidos | só votantes sem problemas | não |
+| Baixar lista completa | todos, inclusive com erros | não |
+| Baixar apenas votantes com erros | categoria, arquivo, linha, cpf, email, nome, problemas | sim |
+
+Os arquivos sem cabeçalho (e sem BOM) estão prontos para upload no Helios. Para todas as categorias, válidos e lista completa saem em um `.zip` com um CSV por categoria; os erros saem em um único CSV.
 
 ## Rodar
 ```bash
+git clone https://github.com/cesarcalafrioli/validador-votantes.git
+cd validador-votantes
 python -m venv venv
 source venv/bin/activate   # Windows: venv\Scripts\activate
 pip install -r requirements.txt
@@ -106,5 +42,30 @@ python run.py              # http://127.0.0.1:5000
 ```bash
 pytest
 ```
+Arquivos fictícios para experimentar estão em `exemplos/`.
 
-Arquivos de teste em `exemplos/`.
+## Estrutura
+```
+app/
+  __init__.py        # create_app()
+  config.py
+  categorias.py      # categoria pelo nome do arquivo
+  parser.py          # leitura de CSV e XLSX
+  validators.py      # regras de validação
+  main/routes.py     # upload e downloads
+  templates/ static/
+tests/
+exemplos/
+run.py
+```
+
+## Próximos passos
+- [ ] Duplicidades dentro do arquivo e entre categorias, mantendo o vínculo de maior precedência (docente, depois TAE, depois discente), conforme a minuta da resolução em consulta pública.
+- [ ] Validação dos dígitos verificadores do CPF.
+- [ ] Domínio de email aceito configurável por categoria.
+- [ ] Relatório de auditoria (data e hora, contagens por categoria, hash dos arquivos).
+- [ ] Comparação entre versões da lista.
+- [ ] Desempenho para listas muito grandes e acesso protegido por login.
+
+## Licença
+A definir.
