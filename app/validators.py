@@ -18,12 +18,15 @@ _EMAIL_UFPE = re.compile(r"^[^@\s]+@([a-z0-9-]+\.)*ufpe\.br$")
 
 @dataclass
 class Votante:
-    linha: int
+    linha: int  # linha no arquivo original (com cabeçalho, se houver)
     cpf: str
     email: str
     nome: str
     arquivo: str = ""
     categoria: str = "sem-categoria"
+    # Posição na "lista completa" da categoria (sem cabeçalho): é a linha que a
+    # comissão e o Helios enxergam no arquivo baixado.
+    posicao: int = 0
     problemas: list = field(default_factory=list)
 
     @property
@@ -62,11 +65,20 @@ def validar_linha(linha: int, cpf: str, email: str, nome: str,
 
 
 def validar_lista(linhas) -> list:
-    """`linhas`: iterável de dicts com chaves linha, cpf, email, nome (e, opcionais, arquivo e categoria)."""
-    return [
-        validar_linha(
+    """`linhas`: iterável de dicts com chaves linha, cpf, email, nome (e, opcionais, arquivo e categoria).
+
+    Além de validar, numera cada votante dentro da sua categoria na ordem em que
+    foi lido (`posicao`). Essa ordem é a mesma da lista completa baixada, sem
+    cabeçalho e sem as linhas em branco do arquivo original.
+    """
+    votantes = []
+    contagem = {}
+    for l in linhas:
+        v = validar_linha(
             l["linha"], l["cpf"], l["email"], l["nome"],
             l.get("arquivo", ""), l.get("categoria") or "sem-categoria",
         )
-        for l in linhas
-    ]
+        contagem[v.categoria] = contagem.get(v.categoria, 0) + 1
+        v.posicao = contagem[v.categoria]
+        votantes.append(v)
+    return votantes

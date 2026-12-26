@@ -10,7 +10,7 @@ from ..parser import ler_arquivo
 from ..validators import validar_lista
 from . import bp
 
-TIPOS = ("validos", "todos", "erros")
+TIPOS = ("validos", "todos", "erros", "erros-comissao")
 
 
 @bp.get("/")
@@ -120,17 +120,27 @@ def baixar(tipo):
         votantes = [v for v in votantes if v.categoria == categoria]
     sufixo = "" if categoria == "todas" else f"_{categoria}"
 
-    if tipo == "erros":
+    if tipo in ("erros", "erros-comissao"):
+        para_comissao = tipo == "erros-comissao"
+        if para_comissao:
+            # Versão que a equipe do Helios envia à comissão: só a linha da lista
+            # completa (sem cabeçalho), que é a que a comissão enxerga.
+            cabecalho = ["categoria", "arquivo", "linha", "cpf", "email", "nome", "problemas"]
+        else:
+            # Versão da equipe do Helios: as duas referências de linha.
+            cabecalho = ["categoria", "arquivo", "linha_arquivo_original",
+                         "linha_lista_completa", "cpf", "email", "nome", "problemas"]
+
+        def linha_de_erro(v):
+            numeros = [v.posicao] if para_comissao else [v.linha, v.posicao]
+            return [CATEGORIAS[v.categoria], v.arquivo, *numeros, v.cpf, v.email,
+                    v.nome, "; ".join(v.problemas)]
+
         conteudo = _csv_bytes(
-            [
-                [CATEGORIAS[v.categoria], v.arquivo, v.linha, v.cpf, v.email, v.nome,
-                 "; ".join(v.problemas)]
-                for v in votantes
-                if not v.valido
-            ],
-            ["categoria", "arquivo", "linha", "cpf", "email", "nome", "problemas"],
+            [linha_de_erro(v) for v in votantes if not v.valido], cabecalho
         )
-        return _anexo(conteudo, "text/csv", f"votantes_com_erros{sufixo}.csv")
+        nome = "votantes_com_erros_comissao" if para_comissao else "votantes_com_erros"
+        return _anexo(conteudo, "text/csv", f"{nome}{sufixo}.csv")
 
     prefixo = "votantes_validos" if tipo == "validos" else "votantes_completo"
     incluir = (lambda v: v.valido) if tipo == "validos" else (lambda v: True)

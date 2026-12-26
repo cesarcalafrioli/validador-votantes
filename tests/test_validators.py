@@ -2,7 +2,7 @@ import pytest
 
 from app.validators import (
     CPF_AUSENTE, CPF_CURTO, EMAIL_AUSENTE, EMAIL_NAO_UFPE,
-    email_e_ufpe, validar_linha,
+    email_e_ufpe, validar_linha, validar_lista,
 )
 
 
@@ -39,3 +39,13 @@ def test_email_ufpe_ignora_caixa_e_espacos():
 
 def test_varios_problemas_juntos():
     assert problemas("", "") == [CPF_AUSENTE, EMAIL_AUSENTE]
+
+
+def test_posicao_continua_entre_arquivos_da_mesma_categoria():
+    linhas = [
+        {"linha": 2, "cpf": "1", "email": "", "nome": "A", "arquivo": "d1.csv", "categoria": "discentes"},
+        {"linha": 5, "cpf": "2", "email": "", "nome": "B", "arquivo": "d1.csv", "categoria": "discentes"},
+        {"linha": 2, "cpf": "3", "email": "", "nome": "C", "arquivo": "doc.csv", "categoria": "docentes"},
+        {"linha": 2, "cpf": "4", "email": "", "nome": "D", "arquivo": "d2.csv", "categoria": "discentes"},
+    ]
+    assert [v.posicao for v in validar_lista(linhas)] == [1, 2, 1, 3]

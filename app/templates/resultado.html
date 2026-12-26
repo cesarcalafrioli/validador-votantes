@@ -19,6 +19,22 @@
 <p><a class="botao" href="{{ url_for('main.index') }}">Validar outros arquivos</a></p>
 <br>
 
+{% macro menu_erros(categoria) %}
+      <details class="menu">
+        <summary>Baixar votantes com erros</summary>
+        <div class="menu-painel">
+          <button class="opcao" type="submit" name="categoria" value="{{ categoria }}" formaction="{{ url_for('main.baixar', tipo='erros') }}">
+            <strong>Para a equipe do Helios</strong>
+            <span class="desc">Com as duas colunas de linha: arquivo original e lista completa</span>
+          </button>
+          <button class="opcao" type="submit" name="categoria" value="{{ categoria }}" formaction="{{ url_for('main.baixar', tipo='erros-comissao') }}">
+            <strong>Para enviar à comissão</strong>
+            <span class="desc">Só a coluna "linha" (posição na lista completa, sem cabeçalho)</span>
+          </button>
+        </div>
+      </details>
+{% endmacro %}
+
 <form method="post">
   <input type="hidden" name="dados" value="{{ dados }}">
 
@@ -31,7 +47,7 @@
       {% endif %}
       <button class="sec" type="submit" name="categoria" value="todas" formaction="{{ url_for('main.baixar', tipo='todos') }}">Baixar listas completas por categoria (.zip)</button>
       {% if invalidos %}
-      <button class="sec" type="submit" name="categoria" value="todas" formaction="{{ url_for('main.baixar', tipo='erros') }}">Baixar todos os votantes com erros</button>
+      {{ menu_erros("todas") }}
       {% endif %}
     </div>
   </section>
@@ -50,7 +66,7 @@
       <button class="sec" type="submit" name="categoria" value="{{ c.slug }}" formaction="{{ url_for('main.baixar', tipo='todos') }}">{% if c.erros %}Baixar lista completa (com erros){% else %}Baixar lista completa{% endif %}</button>
       {% endif %}
       {% if c.erros %}
-      <button class="sec" type="submit" name="categoria" value="{{ c.slug }}" formaction="{{ url_for('main.baixar', tipo='erros') }}">Baixar apenas votantes com erros</button>
+      {{ menu_erros(c.slug) }}
       {% endif %}
     </div>
   </section>
@@ -61,7 +77,7 @@
 <div class="tabela">
   <table>
     <thead>
-      <tr><th>Categoria</th><th>Arquivo</th><th>Linha</th><th>CPF</th><th>Email</th><th>Nome</th><th>Problemas</th></tr>
+      <tr><th>Categoria</th><th>Arquivo</th><th>Linha no arquivo original</th><th>Linha na lista completa (sem cabeçalho)</th><th>CPF</th><th>Email</th><th>Nome</th><th>Problemas</th></tr>
     </thead>
     <tbody>
       {% for v in invalidos %}
@@ -69,6 +85,7 @@
         <td>{{ rotulos[v.categoria] }}</td>
         <td>{{ v.arquivo }}</td>
         <td>{{ v.linha }}</td>
+        <td>{{ v.posicao }}</td>
         {% if v.cpf %}<td>{{ v.cpf }}</td>{% else %}<td class="vazio">vazio</td>{% endif %}
         {% if v.email %}<td>{{ v.email }}</td>{% else %}<td class="vazio">vazio</td>{% endif %}
         <td>{{ v.nome }}</td>
@@ -81,4 +98,14 @@
 {% else %}
 <p class="sucesso">Nenhum problema encontrado. As listas estão prontas para o Helios.</p>
 {% endif %}
+<script>
+  // Fecha o menu de erros depois de escolher uma opção ou ao clicar fora dele.
+  document.addEventListener("click", function (e) {
+    document.querySelectorAll("details.menu[open]").forEach(function (d) {
+      var escolheu = d.contains(e.target) && e.target.closest("button");
+      if (escolheu) { setTimeout(function () { d.removeAttribute("open"); }, 150); }
+      else if (!d.contains(e.target)) { d.removeAttribute("open"); }
+    });
+  });
+</script>
 {% endblock %}

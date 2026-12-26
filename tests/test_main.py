@@ -162,4 +162,62 @@ def test_listas_para_o_helios_sem_cabecalho_e_sem_bom(client):
 
 def test_lista_de_erros_mantem_cabecalho(client):
     r = client.post("/baixar/erros", data={"dados": dados_exemplo(), "categoria": "todas"})
-    assert r.get_data(as_text=True).startswith("\ufeffcategoria,arquivo,linha,cpf,email,nome,problemas")
+    assert r.get_data(as_text=True).startswith(
+        "\ufeffcategoria,arquivo,linha_arquivo_original,linha_lista_completa,cpf,email,nome,problemas"
+    )
+
+
+def test_linha_do_erro_corresponde_a_lista_completa_sem_cabecalho(client):
+    """Com cabeçalho e linha em branco no arquivo, a linha do erro deve apontar
+    para a posição real do votante na lista completa baixada."""
+    texto = (
+        "cpf,email,nome\n"
+        "11111111111,a@ufpe.br,Ana\n"
+        "\n"
+        "22222222222,b@ufpe.br,Bia\n"
+        ",c@ufpe.br,Caio\n"
+    )
+    html = enviar(client, csv_arquivo("discentes.csv", texto)).get_data(as_text=True)
+    import re
+    from html import unescape
+    dados = unescape(re.search(r'name="dados" value="([^"]*)"', html).group(1))
+
+    completa = client.post(
+        "/baixar/todos", data={"dados": dados, "categoria": "discentes"}
+    ).get_data(as_text=True).splitlines()
+    erros = client.post(
+        "/baixar/erros", data={"dados": dados, "categoria": "discentes"}
+    ).get_data(as_text=True).splitlines()
+
+    linha = erros[1].split(",")
+    assert linha[2] == "5"  # linha no arquivo original (cabeçalho + linha em branco)
+    assert linha[3] == "3"  # linha na lista completa, sem cabeçalho
+    assert completa[int(linha[3]) - 1].endswith("Caio")
+
+
+def test_erros_para_a_comissao_tem_so_a_linha_da_lista_completa(client):
+    dados = json.dumps([
+        {"linha": 5, "cpf": "", "email": "c@ufpe.br", "nome": "Caio",
+         "arquivo": "discentes.csv", "categoria": "discentes"},
+    ])
+    # a posição na lista completa é recalculada pela ordem dos dados (aqui, 1)
+    r = client.post("/baixar/erros-comissao", data={"dados": dados, "categoria": "todas"})
+    linhas = r.get_data(as_text=True).splitlines()
+    assert linhas[0] == "\ufeffcategoria,arquivo,linha,cpf,email,nome,problemas"
+    assert linhas[1].startswith("Discentes,discentes.csv,1,")
+    assert "linha_arquivo_original" not in r.get_data(as_text=True)
+    assert "votantes_com_erros_comissao.csv" in r.headers["Content-Disposition"]
+
+    r = client.post("/baixar/erros", data={"dados": dados, "categoria": "discentes"})
+    equipe = r.get_data(as_text=True).splitlines()
+    assert "linha_arquivo_original,linha_lista_completa" in equipe[0]
+    assert equipe[1].startswith("Discentes,discentes.csv,5,1,")
+    assert "votantes_com_erros_discentes.csv" in r.headers["Content-Disposition"]
+
+
+def test_menu_de_erros_oferece_as_duas_versoes(client):
+    html = enviar(client, csv_arquivo("discentes.csv", "12345678909,b@ufpe.br,Bia\n,c@ufpe.br,Caio\n")).get_data(as_text=True)
+    assert '<details class="menu">' in html
+    assert "Para a equipe do Helios" in html and "Para enviar à comissão" in html
+    assert "/baixar/erros" in html and "/baixar/erros-comissao" in html
+    assert "Baixar erros (equipe Helios" not in html  # botões soltos antigos saíram

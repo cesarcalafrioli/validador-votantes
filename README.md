@@ -24,7 +24,14 @@ Aplicação web em Flask que valida listas de votantes da UFPE (**discentes, doc
 |---|---|---|
 | Baixar válidos | só votantes sem problemas | não |
 | Baixar lista completa | todos, inclusive com erros | não |
-| Baixar apenas votantes com erros | categoria, arquivo, linha, cpf, email, nome, problemas | sim |
+| Baixar votantes com erros > Para a equipe do Helios | categoria, arquivo, linha_arquivo_original, linha_lista_completa, cpf, email, nome, problemas | sim |
+| Baixar votantes com erros > Para enviar à comissão | categoria, arquivo, linha, cpf, email, nome, problemas | sim |
+
+Ao clicar em "Baixar votantes com erros" abre um menu com duas versões do arquivo. A da **equipe do Helios** traz **duas** colunas de linha, porque o arquivo original tem cabeçalho e a lista que vai ao Helios não:
+- `linha_arquivo_original`: a linha na planilha enviada (com cabeçalho, como o Excel mostra), útil para quem corrige na origem.
+- `linha_lista_completa`: a posição do votante na lista completa da categoria, sem cabeçalho, que é a linha que a comissão vê no arquivo baixado. Se a categoria tiver vários arquivos, a contagem segue a ordem de envio.
+
+A versão **para a comissão** traz só uma coluna `linha`, que é a `linha_lista_completa`, para evitar confusão com a numeração do arquivo bruto.
 
 Os arquivos sem cabeçalho (e sem BOM) estão prontos para upload no Helios. Para todas as categorias, válidos e lista completa saem em um `.zip` com um CSV por categoria; os erros saem em um único CSV.
 
