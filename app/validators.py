@@ -2,6 +2,7 @@
 import re
 from dataclasses import dataclass, field
 
+# Configurações da aplicação
 CPF_TAMANHO = 11
 DOMINIO_UFPE = "ufpe.br"
 
@@ -18,6 +19,7 @@ _EMAIL_UFPE = re.compile(r"^[^@\s]+@([a-z0-9-]+\.)*ufpe\.br$")
 
 @dataclass
 class Votante:
+    """Representa um votante (linha do arquivo) e seus problemas de validação."""
     linha: int  # linha no arquivo original (com cabeçalho, se houver)
     cpf: str
     email: str
@@ -31,19 +33,27 @@ class Votante:
 
     @property
     def valido(self) -> bool:
+        """Retorna True se não houver problemas de validação."""
         return not self.problemas
 
 
 def apenas_digitos(texto: str) -> str:
+    """Retorna apenas os dígitos do texto, ou string vazia se None."""
     return re.sub(r"\D", "", texto or "")
 
 
 def email_e_ufpe(email: str) -> bool:
+    """Retorna True se o email for da UFPE (ou subdomínio).
+    Aceita @ufpe.br e subdomínios (ex.: @cin.ufpe.br, @discente.ufpe.br).
+    O "$" impede domínios enganosos como "ufpe.br.exemplo.com
+    """
     return bool(_EMAIL_UFPE.match((email or "").strip().lower()))
 
 
 def validar_linha(linha: int, cpf: str, email: str, nome: str,
                   arquivo: str = "", categoria: str = "sem-categoria") -> Votante:
+    """Valida uma linha da lista de votantes.
+    Retorna um objeto Votante com os problemas de validação encontrados."""
     cpf = (cpf or "").strip()
     email = (email or "").strip()
     nome = (nome or "").strip()
