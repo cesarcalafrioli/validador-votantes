@@ -3,18 +3,23 @@ import csv
 import io
 import os
 
+# Cabeçalhos possíveis para cada campo, em minúsculas.
 _CABECALHOS = {
     "cpf": "cpf",
-    "email": "email",
+    "email": "email", # em inglês
     "e-mail": "email",
     "nome": "nome",
-    "name": "nome",
+    "name": "nome", # em inglês
 }
 
+# Extensões de arquivo suportadas.
 EXTENSOES = (".csv", ".xlsx")
 
 
 def decodificar(conteudo: bytes) -> str:
+    """Decodifica bytes em string, tentando várias codificações.
+    Se não conseguir decodificar, substitui caracteres inválidos.
+    """
     for codificacao in ("utf-8-sig", "latin-1"):
         try:
             return conteudo.decode(codificacao)
@@ -24,12 +29,18 @@ def decodificar(conteudo: bytes) -> str:
 
 
 def _detectar_delimitador(texto: str) -> str:
+    """Detecta o delimitador de colunas em um CSV.
+    Retorna ',' ou ';' ou '\t'."""
     primeira = next((l for l in texto.splitlines() if l.strip()), "")
     # No Brasil, o Excel costuma salvar CSV com ponto e vírgula.
     return max(",;\t", key=primeira.count) if primeira else ","
 
 
 def _texto_celula(valor) -> str:
+    """Converte o valor de uma célula em string.
+    Se for None, retorna string vazia.
+    Se for float inteiro, converte para int antes de converter para string.
+    """
     if valor is None:
         return ""
     if isinstance(valor, float) and valor.is_integer():
@@ -76,13 +87,18 @@ def _extrair(linhas_de_celulas) -> list:
 
 
 def ler_csv(conteudo: bytes) -> list:
+    """Lê um CSV e retorna uma lista de dicts {linha, cpf, email, nome}.
+    Detecta automaticamente o delimitador de colunas (',' ou ';' ou '\t').
+    """
     texto = decodificar(conteudo)
     leitor = csv.reader(io.StringIO(texto), delimiter=_detectar_delimitador(texto))
     return _extrair(leitor)
 
 
 def ler_xlsx(conteudo: bytes) -> list:
-    """Lê a primeira planilha do arquivo."""
+    """Lê a primeira planilha do arquivo.
+    Retorna uma lista de dicts {linha, cpf, email, nome}.
+    """
     from openpyxl import load_workbook
 
     try:
@@ -96,6 +112,9 @@ def ler_xlsx(conteudo: bytes) -> list:
 
 
 def ler_arquivo(nome_arquivo: str, conteudo: bytes) -> list:
+    """Lê um arquivo CSV ou XLSX e retorna uma lista de dicts {linha, cpf, email, nome}.
+    Detecta o tipo de arquivo pelo nome (extensão).
+    """
     extensao = os.path.splitext(nome_arquivo)[1].lower()
     if extensao == ".csv":
         return ler_csv(conteudo)
