@@ -74,5 +74,8 @@ run.py
 - [ ] Comparação entre versões da lista.
 - [ ] Desempenho para listas muito grandes e acesso protegido por login.
 
+## Versão
+Versão atual: **1.0.0** (veja o [CHANGELOG](CHANGELOG.md)).
+
 ## Licença
 A definir.

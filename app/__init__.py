@@ -2,6 +2,8 @@ from flask import Flask
 
 from .config import Config
 
+__version__ = "1.0.0"
+
 
 def create_app(config_class=Config):
     app = Flask(__name__)
