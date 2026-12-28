@@ -10,15 +10,20 @@ from ..parser import ler_arquivo
 from ..validators import validar_lista
 from . import bp
 
+# Tipos de download disponíveis (para validação de votantes).
 TIPOS = ("validos", "todos", "erros", "erros-comissao")
 
 
 @bp.get("/")
 def index():
+    """Exibe a tela inicial do validador de votantes."""
     return render_template("index.html")
 
 
 def _resumo_categorias(votantes, lidos):
+    """Retorna uma lista de dicts com resumo por categoria, para exibir na tela de resultado.
+    `lidos`: lista de tuplas (nome_arquivo, slug_categoria, qtd_linhas)
+    """
     resumo = []
     for slug, rotulo in CATEGORIAS.items():
         arquivos = [f"{nome} ({qtd})" for nome, cat, qtd in lidos if cat == slug]
@@ -41,6 +46,10 @@ def _resumo_categorias(votantes, lidos):
 
 @bp.post("/validar")
 def validar():
+    """Valida os arquivos enviados pelo usuário e exibe o resultado na tela.
+    Se houver problemas de validação, permite baixar os votantes com erros ou
+    apenas os votantes válidos, separados por categoria.
+    """
     arquivos = [a for a in request.files.getlist("arquivos") if a and a.filename]
     if not arquivos:
         flash("Selecione ao menos um arquivo CSV ou XLSX para validar.")
@@ -81,7 +90,9 @@ def validar():
 
 
 def _csv_bytes(linhas, cabecalho=None) -> bytes:
-    """Sem `cabecalho`, gera o CSV puro para upload no Helios (sem BOM)."""
+    """Sem `cabecalho`, gera o CSV puro para upload no Helios (sem BOM).
+    Com `cabecalho`, gera o CSV para download, com BOM para abrir no Excel.
+    """
     saida = io.StringIO()
     escritor = csv.writer(saida)
     if cabecalho:
@@ -96,6 +107,11 @@ def _csv_bytes(linhas, cabecalho=None) -> bytes:
 
 
 def _anexo(conteudo: bytes, mimetype: str, nome: str) -> Response:
+    """Retorna uma resposta HTTP para download de arquivo.
+    `conteudo`: bytes do arquivo a baixar
+    `mimetype`: tipo MIME do arquivo (ex.: "text/csv", "application/zip")
+    `nome`: nome do arquivo a baixar (ex.: "votantes_validos.csv")
+    """
     return Response(
         conteudo,
         mimetype=mimetype,
@@ -105,6 +121,12 @@ def _anexo(conteudo: bytes, mimetype: str, nome: str) -> Response:
 
 @bp.post("/baixar/<tipo>")
 def baixar(tipo):
+    """Baixa os votantes validados, de acordo com o tipo solicitado:
+    - validos: apenas os votantes válidos, separados por categoria
+    - todos: todos os votantes, separados por categoria
+    - erros: apenas os votantes com problemas de validação, com referência à linha do arquivo original
+    - erros-comissao: apenas os votantes com problemas de validação, com referência à linha da lista completa (sem cabeçalho)
+    """
     categoria = request.form.get("categoria", "todas")
     if tipo not in TIPOS or (categoria != "todas" and categoria not in CATEGORIAS):
         return redirect(url_for("main.index"))
@@ -146,6 +168,8 @@ def baixar(tipo):
     incluir = (lambda v: v.valido) if tipo == "validos" else (lambda v: True)
     # Listas para o Helios: sem cabeçalho (cpf, email, nome), só os votantes.
     def linhas_de(grupo):
+        """Retorna uma lista de listas (linhas) para o CSV, de acordo com o tipo solicitado.
+        `grupo`: lista de votantes (Votante)"""
         return [[v.cpf, v.email, v.nome] for v in grupo if incluir(v)]
 
     if categoria != "todas":
